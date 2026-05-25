@@ -1,0 +1,2641 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Scriptorium — Un taller para novelistas</title>
+<meta name="description" content="Un entorno de escritura serio, basado en ficheros, para novelistas. Trama, personajes, mundo y manuscrito — en un mismo taller." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=Geist+Mono:wght@300..700&family=Geist:wght@300..700&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+
+<style>
+/* ---------- Design Tokens ---------- */
+:root {
+  /* Ink palette */
+  --ink-0: #0b0a08;
+  --ink-1: #100e0b;
+  --ink-2: #16130f;
+  --ink-3: #1c1813;
+  --ink-4: #251f18;
+  --line:  #2c251c;
+  --line-2:#3a3024;
+
+  /* Parchment text */
+  --paper:    #efe6d2;
+  --paper-2:  #d9cfb8;
+  --muted:    #8a7f6b;
+  --muted-2:  #5e564a;
+  --whisper:  #463f35;
+
+  /* Accents */
+  --gold:     #c9a85a;
+  --gold-2:   #e0c074;
+  --ink-blue: #6f8cb0;
+  --rust:     #b8654e;
+  --moss:     #7a9367;
+
+  /* Type */
+  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --sans:  "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono:  "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Geometry */
+  --radius: 4px;
+  --radius-lg: 8px;
+
+  /* Motion */
+  --t-fast: 120ms cubic-bezier(.2,.7,.3,1);
+  --t-med:  240ms cubic-bezier(.2,.7,.3,1);
+
+  /* Layout */
+  --sidebar-w: 260px;
+  --inspector-w: 320px;
+  --topbar-h: 48px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; padding: 0; }
+
+body {
+  background: var(--ink-0);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+button { font-family: inherit; color: inherit; }
+input, textarea, select { font-family: inherit; color: inherit; }
+
+::selection { background: var(--gold); color: var(--ink-0); }
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid var(--ink-0); }
+::-webkit-scrollbar-thumb:hover { background: var(--line-2); }
+
+/* ---------- Welcome Screen ---------- */
+#welcome {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background:
+    radial-gradient(ellipse at top, rgba(201, 168, 90, 0.06), transparent 60%),
+    radial-gradient(ellipse at bottom right, rgba(111, 140, 176, 0.04), transparent 60%),
+    var(--ink-0);
+  z-index: 100;
+}
+
+#welcome::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0, transparent 49px, rgba(201,168,90,0.015) 50px),
+    repeating-linear-gradient(90deg, transparent 0, transparent 49px, rgba(201,168,90,0.015) 50px);
+  pointer-events: none;
+}
+
+.welcome-inner {
+  max-width: 720px;
+  padding: 48px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  animation: fade-in-up 600ms cubic-bezier(.2,.7,.3,1);
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.brand-mark {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 14px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 32px;
+  font-feature-settings: "ss01";
+}
+
+.brand-mark::before, .brand-mark::after {
+  content: "—";
+  margin: 0 14px;
+  color: var(--whisper);
+}
+
+#welcome h1 {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(48px, 8vw, 96px);
+  font-variation-settings: "opsz" 144, "SOFT" 0;
+  line-height: 1;
+  margin: 0 0 8px 0;
+  letter-spacing: -0.03em;
+}
+
+#welcome h1 em {
+  font-style: italic;
+  font-weight: 300;
+  color: var(--gold-2);
+  font-variation-settings: "opsz" 144, "SOFT" 100;
+}
+
+.tagline {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 19px;
+  color: var(--paper-2);
+  margin: 0 0 56px 0;
+  font-weight: 300;
+}
+
+.cta-group {
+  display: flex; gap: 12px; justify-content: center;
+  margin-bottom: 64px;
+}
+
+.btn {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 12px 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--ink-2);
+  color: var(--paper);
+  cursor: pointer;
+  transition: all var(--t-fast);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+
+.btn:hover { background: var(--ink-3); border-color: var(--line-2); }
+.btn:active { transform: translateY(1px); }
+
+.btn.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); }
+
+.btn.ghost { background: transparent; }
+
+.btn svg { width: 14px; height: 14px; }
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  text-align: left;
+  max-width: 680px;
+  margin: 0 auto;
+  padding-top: 48px;
+  border-top: 1px solid var(--line);
+}
+
+.feat-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--gold);
+  margin: 0 0 6px 0;
+  font-feature-settings: "ss01";
+}
+
+.feat-body { color: var(--muted); font-size: 12.5px; line-height: 1.55; margin: 0; }
+
+.compat-note {
+  margin-top: 40px;
+  font-size: 11px;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.compat-note.warn { color: var(--rust); }
+
+/* ---------- App Shell ---------- */
+#app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr var(--inspector-w);
+  grid-template-rows: var(--topbar-h) 1fr;
+  height: 100vh;
+  background: var(--ink-1);
+}
+
+#topbar {
+  grid-column: 1 / -1;
+  background: var(--ink-0);
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center;
+  padding: 0 14px;
+  gap: 14px;
+  position: relative;
+  z-index: 10;
+}
+
+.topbar-brand {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  color: var(--gold);
+  font-variation-settings: "opsz" 36, "SOFT" 50;
+}
+.topbar-brand::after { content: "·"; color: var(--whisper); margin-left: 10px; font-style: normal; }
+
+.project-name {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--paper-2);
+  font-weight: 500;
+}
+
+.topbar-spacer { flex: 1; }
+
+.search-shell {
+  position: relative;
+  width: 340px;
+}
+.search-shell input {
+  width: 100%;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  padding: 7px 12px 7px 32px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.search-shell input:focus { border-color: var(--gold); background: var(--ink-3); }
+.search-shell input::placeholder { color: var(--muted-2); }
+.search-shell svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  width: 13px; height: 13px; color: var(--muted-2);
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0; right: 0;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-height: 380px;
+  overflow-y: auto;
+  box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+  display: none;
+  z-index: 50;
+}
+.search-results.open { display: block; }
+
+.search-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--ink-3);
+  font-size: 12.5px;
+}
+.search-item:last-child { border-bottom: none; }
+.search-item:hover, .search-item.active { background: var(--ink-3); }
+.search-item .si-title { color: var(--paper); font-weight: 500; }
+.search-item .si-meta { color: var(--muted); font-size: 11px; margin-top: 2px; font-family: var(--mono); }
+.search-item .si-snippet { color: var(--muted-2); font-size: 11.5px; margin-top: 3px; line-height: 1.4; }
+.search-item .si-snippet mark { background: var(--gold); color: var(--ink-0); padding: 0 2px; border-radius: 2px; }
+
+.icon-btn {
+  width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--paper-2);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.icon-btn:hover { background: var(--ink-2); color: var(--paper); border-color: var(--line); }
+.icon-btn.active { background: var(--ink-3); color: var(--gold); }
+.icon-btn svg { width: 14px; height: 14px; }
+
+/* ---------- Sidebar ---------- */
+#sidebar {
+  background: var(--ink-1);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 12px 0;
+}
+
+.sb-section {
+  margin-bottom: 4px;
+}
+
+.sb-header {
+  display: flex; align-items: center;
+  padding: 6px 14px 6px 10px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--t-fast);
+}
+.sb-header:hover { color: var(--muted); }
+
+.sb-header .chev {
+  width: 11px; height: 11px;
+  margin-right: 4px;
+  transition: transform var(--t-fast);
+  color: var(--whisper);
+}
+.sb-header.collapsed .chev { transform: rotate(-90deg); }
+
+.sb-header .count {
+  margin-left: auto;
+  color: var(--whisper);
+  font-size: 10px;
+}
+
+.sb-header .add {
+  margin-left: 8px;
+  width: 18px; height: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: all var(--t-fast);
+}
+.sb-section:hover .sb-header .add { opacity: 1; }
+.sb-header .add:hover { background: var(--ink-3); color: var(--gold); }
+
+.sb-files { padding: 0 8px; }
+.sb-section.collapsed .sb-files { display: none; }
+
+.sb-file {
+  display: flex; align-items: center;
+  padding: 5px 10px 5px 22px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--paper-2);
+  position: relative;
+  transition: all var(--t-fast);
+  user-select: none;
+}
+.sb-file:hover { background: var(--ink-2); color: var(--paper); }
+.sb-file.active {
+  background: var(--ink-3);
+  color: var(--gold);
+}
+.sb-file.active::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 4px; bottom: 4px;
+  width: 2px;
+  background: var(--gold);
+  border-radius: 2px;
+}
+
+.sb-file .fname {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-file .fstatus {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  margin-left: 6px;
+  flex: none;
+}
+.fstatus.borrador { background: var(--rust); }
+.fstatus.en-curso { background: var(--gold); }
+.fstatus.terminado { background: var(--moss); }
+.fstatus.idea { background: var(--ink-blue); }
+/* Legacy English statuses preserved for backwards compatibility */
+.fstatus.draft { background: var(--rust); }
+.fstatus.progress { background: var(--gold); }
+.fstatus.done { background: var(--moss); }
+
+/* Sidebar footer */
+.sb-footer {
+  position: sticky; bottom: 0;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--ink-1);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted-2);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ---------- Editor area ---------- */
+#editor-area {
+  display: flex; flex-direction: column;
+  background: var(--ink-1);
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-tabs {
+  display: flex;
+  background: var(--ink-0);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  min-height: 36px;
+}
+
+.tab {
+  display: flex; align-items: center;
+  padding: 0 14px;
+  gap: 8px;
+  font-size: 12px;
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--t-fast);
+}
+.tab:hover { color: var(--paper-2); background: var(--ink-1); }
+.tab.active {
+  background: var(--ink-1);
+  color: var(--paper);
+  position: relative;
+}
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: var(--ink-1);
+}
+.tab .close {
+  width: 14px; height: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 2px;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: all var(--t-fast);
+}
+.tab:hover .close { opacity: 1; }
+.tab .close:hover { background: var(--line); color: var(--paper); }
+.tab .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold); display: inline-block; }
+.tab .dot.hidden { display: none; }
+
+.editor-toolbar {
+  display: flex; align-items: center;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-1);
+  gap: 8px;
+  min-height: 42px;
+}
+
+.editor-toolbar .file-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-2);
+  letter-spacing: 0.04em;
+}
+
+.editor-toolbar .file-meta strong { color: var(--paper-2); font-weight: 500; }
+
+.toolbar-spacer { flex: 1; }
+
+.view-toggle {
+  display: flex;
+  background: var(--ink-2);
+  border-radius: var(--radius);
+  padding: 2px;
+  border: 1px solid var(--line);
+}
+.view-toggle button {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: all var(--t-fast);
+}
+.view-toggle button.active {
+  background: var(--ink-3);
+  color: var(--gold);
+}
+
+#editor-main {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+}
+
+.editor-pane {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
+}
+
+.editor-pane.split { flex: 1; border-right: 1px solid var(--line); }
+
+#editor-textarea {
+  width: 100%;
+  min-height: 100%;
+  background: var(--ink-1);
+  border: none;
+  outline: none;
+  color: var(--paper);
+  padding: 48px 64px 200px 64px;
+  font-family: var(--mono);
+  font-size: 14.5px;
+  line-height: 1.75;
+  resize: none;
+  caret-color: var(--gold);
+  letter-spacing: 0.005em;
+}
+#editor-textarea:focus { background: var(--ink-1); }
+
+#preview-pane {
+  padding: 48px 64px 200px 64px;
+  overflow-y: auto;
+  background: var(--ink-2);
+  font-family: var(--serif);
+  font-weight: 350;
+  font-size: 16.5px;
+  line-height: 1.75;
+  color: var(--paper);
+}
+
+#preview-pane h1, #preview-pane h2, #preview-pane h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-variation-settings: "opsz" 96, "SOFT" 30;
+  color: var(--paper);
+  letter-spacing: -0.01em;
+}
+#preview-pane h1 { font-size: 36px; margin: 32px 0 16px; font-weight: 300; }
+#preview-pane h2 { font-size: 26px; margin: 28px 0 14px; font-weight: 400; }
+#preview-pane h3 { font-size: 20px; margin: 22px 0 12px; font-weight: 500; }
+#preview-pane p { margin: 0 0 18px 0; }
+#preview-pane p + p { text-indent: 1.6em; margin-top: -10px; }
+#preview-pane blockquote {
+  border-left: 2px solid var(--gold);
+  padding-left: 20px;
+  margin: 18px 0;
+  color: var(--paper-2);
+  font-style: italic;
+}
+#preview-pane code {
+  font-family: var(--mono);
+  background: var(--ink-3);
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.88em;
+  color: var(--gold-2);
+}
+#preview-pane pre {
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+#preview-pane pre code { background: transparent; padding: 0; }
+#preview-pane a {
+  color: var(--gold);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--gold);
+}
+#preview-pane hr {
+  border: none;
+  height: 1px;
+  background: var(--line);
+  margin: 28px auto;
+  width: 80px;
+}
+#preview-pane .wikilink {
+  color: var(--ink-blue);
+  border-bottom: 1px solid rgba(111,140,176,0.3);
+  cursor: pointer;
+  padding: 0 1px;
+  transition: all var(--t-fast);
+}
+#preview-pane .wikilink:hover { color: var(--gold); border-bottom-color: var(--gold); }
+#preview-pane .wikilink.broken { color: var(--rust); border-bottom-color: rgba(184,101,78,0.3); }
+
+#preview-pane ul, #preview-pane ol { padding-left: 24px; }
+#preview-pane li { margin-bottom: 4px; }
+#preview-pane strong { color: var(--paper); font-weight: 600; }
+#preview-pane em { color: var(--paper-2); }
+
+/* Frontmatter highlight in textarea */
+.frontmatter-glow {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  pointer-events: none;
+}
+
+/* Empty state */
+.empty-canvas {
+  flex: 1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: var(--muted-2);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 18px;
+  font-weight: 300;
+  text-align: center;
+  padding: 40px;
+}
+.empty-canvas .ec-quill {
+  width: 56px; height: 56px;
+  margin-bottom: 24px;
+  color: var(--whisper);
+}
+.empty-canvas .ec-hint {
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 11px;
+  color: var(--whisper);
+  margin-top: 18px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ---------- Inspector (right panel) ---------- */
+#inspector {
+  background: var(--ink-0);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 18px 18px 80px 18px;
+}
+
+.insp-section { margin-bottom: 24px; }
+
+.insp-heading {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin: 0 0 10px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.insp-row {
+  display: flex;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  gap: 12px;
+}
+.insp-row .k {
+  width: 88px;
+  flex: none;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding-top: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.insp-row .v {
+  flex: 1;
+  color: var(--paper);
+  word-break: break-word;
+}
+
+.field-input {
+  width: 100%;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  padding: 5px 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color var(--t-fast);
+}
+.field-input:focus { border-color: var(--gold); background: var(--ink-3); }
+.field-input.sm { padding: 4px 6px; font-size: 12px; }
+
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-family: var(--mono);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.status-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  background: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--gold-2);
+}
+.tag.add {
+  cursor: pointer; color: var(--muted-2);
+  border-style: dashed;
+}
+.tag.add:hover { color: var(--gold); border-color: var(--gold); }
+
+/* Stats */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.stat-cell {
+  background: var(--ink-1);
+  padding: 12px 14px;
+}
+.stat-cell .sn {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 300;
+  color: var(--paper);
+  font-variation-settings: "opsz" 96;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.stat-cell .sl {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin-top: 6px;
+}
+
+/* Goal progress */
+.goal-shell {
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+.goal-meta {
+  display: flex; justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.goal-meta strong { color: var(--paper); font-weight: 500; }
+.goal-bar {
+  height: 4px;
+  background: var(--ink-3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.goal-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold) 0%, var(--gold-2) 100%);
+  transition: width var(--t-med);
+}
+
+/* Backlinks */
+.backlink-item {
+  padding: 8px 10px;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all var(--t-fast);
+}
+.backlink-item:hover { border-color: var(--gold); background: var(--ink-2); }
+.backlink-item .bl-title { color: var(--paper); font-weight: 500; }
+.backlink-item .bl-ctx {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+  line-height: 1.5;
+  font-style: italic;
+  font-family: var(--serif);
+}
+.backlink-item .bl-ctx mark { background: transparent; color: var(--gold); font-style: normal; }
+
+.empty-mini {
+  color: var(--muted-2);
+  font-size: 12px;
+  font-style: italic;
+  font-family: var(--serif);
+  padding: 8px 0;
+}
+
+/* ---------- Modals ---------- */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+  z-index: 200;
+  display: none;
+  align-items: center; justify-content: center;
+  animation: fade-in 180ms;
+}
+.modal-backdrop.open { display: flex; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  background: var(--ink-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  width: 460px;
+  max-width: 92vw;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  animation: modal-in 220ms cubic-bezier(.2,.7,.3,1);
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal h2 {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 28px;
+  margin: 0 0 6px 0;
+  color: var(--paper);
+  font-variation-settings: "opsz" 96, "SOFT" 30;
+}
+.modal .sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 24px 0;
+}
+
+.modal label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+  margin-top: 16px;
+}
+.modal label:first-of-type { margin-top: 0; }
+
+.modal input[type="text"], .modal select {
+  width: 100%;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--t-fast);
+}
+.modal input[type="text"]:focus, .modal select:focus { border-color: var(--gold); }
+
+.modal-actions {
+  display: flex; gap: 10px; justify-content: flex-end;
+  margin-top: 24px;
+}
+
+/* Distraction-free mode */
+body.zen #sidebar, body.zen #inspector, body.zen .editor-tabs, body.zen .editor-toolbar { display: none; }
+body.zen #app { grid-template-columns: 1fr; }
+body.zen #topbar { background: transparent; border-bottom: none; opacity: 0.3; transition: opacity 0.3s; }
+body.zen #topbar:hover { opacity: 1; }
+body.zen #editor-textarea, body.zen #preview-pane { max-width: 720px; margin: 0 auto; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--ink-2);
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--gold);
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  color: var(--paper);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 300;
+  animation: toast-in 240ms cubic-bezier(.2,.7,.3,1);
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+.toast.err { border-left-color: var(--rust); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Context menu */
+.ctx-menu {
+  position: fixed;
+  background: var(--ink-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  padding: 4px;
+  min-width: 160px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  z-index: 250;
+}
+.ctx-item {
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+  border-radius: 2px;
+  display: flex; align-items: center; gap: 8px;
+}
+.ctx-item:hover { background: var(--ink-3); color: var(--gold); }
+.ctx-item.danger:hover { color: var(--rust); }
+.ctx-divider { height: 1px; background: var(--line); margin: 4px 0; }
+
+/* Autocomplete for wikilinks */
+.wl-autocomplete {
+  position: fixed;
+  background: var(--ink-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 200;
+  min-width: 220px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.wl-item {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wl-item:hover, .wl-item.active { background: var(--ink-3); color: var(--gold); }
+.wl-item .wl-cat { font-family: var(--mono); font-size: 10px; color: var(--muted-2); }
+
+/* Hidden util */
+[hidden] { display: none !important; }
+
+/* Resizer */
+.resizer {
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  z-index: 5;
+}
+.resizer:hover, .resizer.dragging {
+  background: linear-gradient(90deg, transparent 40%, var(--gold) 50%, transparent 60%);
+}
+</style>
+</head>
+<body>
+
+<!-- =================================================================== -->
+<!-- Welcome / Splash -->
+<!-- =================================================================== -->
+<div id="welcome">
+  <div class="welcome-inner">
+    <div class="brand-mark">Scriptorium</div>
+
+    <h1>Un taller<br>para <em>novelistas</em>.</h1>
+    <p class="tagline">Trama, personajes, mundo y manuscrito — todo en una carpeta que es tuya.</p>
+
+    <div class="cta-group">
+      <button class="btn primary" id="open-folder-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v13a1 1 0 001 1h16a1 1 0 001-1V9a1 1 0 00-1-1h-9l-2-3H4a1 1 0 00-1 1z"/></svg>
+        Abrir carpeta de proyecto
+      </button>
+      <button class="btn ghost" id="new-folder-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Crear proyecto nuevo
+      </button>
+    </div>
+
+    <div class="features">
+      <div class="feature">
+        <p class="feat-title">Ficheros que son tuyos</p>
+        <p class="feat-body">Markdown plano en tu disco. Sin ataduras, sin nube, sin suscripción obligatoria. Compatible con git.</p>
+      </div>
+      <div class="feature">
+        <p class="feat-title">Códex con wikilinks</p>
+        <p class="feat-body">Capítulos, personajes, lugares, facciones, lore. Escribe <code style="font-family:var(--mono);color:var(--gold)">[[Nombre]]</code> para enlazarlos y mira los enlaces entrantes en contexto.</p>
+      </div>
+      <div class="feature">
+        <p class="feat-title">Editor de calidad manuscrito</p>
+        <p class="feat-body">Frontmatter YAML, vista previa en directo, objetivos de palabras, modo sin distracciones, búsqueda en todo el texto.</p>
+      </div>
+    </div>
+
+    <p class="compat-note" id="compat-note">
+      Requiere un navegador basado en Chromium (Chrome, Edge, Brave, Arc) para el acceso al sistema de ficheros.
+    </p>
+  </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- App -->
+<!-- =================================================================== -->
+<div id="app" hidden>
+
+  <header id="topbar">
+    <span class="topbar-brand">Scriptorium</span>
+    <span class="project-name" id="project-name">—</span>
+
+    <div class="topbar-spacer"></div>
+
+    <div class="search-shell">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg>
+      <input type="text" id="global-search" placeholder="Buscar en todo…  (⌘K)" autocomplete="off" />
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <button class="icon-btn" id="zen-btn" title="Modo sin distracciones (F11)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg>
+    </button>
+    <button class="icon-btn" id="export-btn" title="Exportar manuscrito">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    </button>
+    <button class="icon-btn" id="close-project-btn" title="Cerrar proyecto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+    </button>
+  </header>
+
+  <aside id="sidebar"></aside>
+
+  <main id="editor-area">
+    <div class="editor-tabs" id="editor-tabs"></div>
+    <div class="editor-toolbar" id="editor-toolbar" hidden>
+      <span class="file-meta" id="file-meta">—</span>
+      <div class="toolbar-spacer"></div>
+      <div class="view-toggle" id="view-toggle">
+        <button data-view="edit" class="active">Editar</button>
+        <button data-view="split">División</button>
+        <button data-view="preview">Lectura</button>
+      </div>
+    </div>
+    <div id="editor-main">
+      <div class="empty-canvas" id="empty-canvas">
+        <svg class="ec-quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+          <path d="M20 3l-9 9-3 8 8-3 9-9-5-5z"/>
+          <path d="M14 8l-9 9"/>
+        </svg>
+        <div>La página te aguarda.</div>
+        <div class="ec-hint">Elige un fichero del panel, o crea uno nuevo.</div>
+      </div>
+    </div>
+  </main>
+
+  <aside id="inspector" hidden></aside>
+
+</div>
+
+<!-- =================================================================== -->
+<!-- Modals -->
+<!-- =================================================================== -->
+<div class="modal-backdrop" id="modal-new">
+  <div class="modal">
+    <h2>Nueva entrada</h2>
+    <p class="sub">Crea un nuevo fichero markdown dentro de una carpeta de categoría.</p>
+
+    <label>Categoría</label>
+    <select id="new-category">
+      <option value="chapters">chapters/ — Capítulos</option>
+      <option value="characters">characters/ — Personajes</option>
+      <option value="locations">locations/ — Lugares</option>
+      <option value="factions">factions/ — Facciones</option>
+      <option value="lore">lore/ — Lore</option>
+      <option value="plot">plot/ — Trama</option>
+      <option value="notes">notes/ — Notas</option>
+    </select>
+
+    <label>Título</label>
+    <input type="text" id="new-title" placeholder="p. ej. La Puerta de Hierro" autocomplete="off" />
+
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancelar</button>
+      <button class="btn primary" id="new-confirm">Crear</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-rename">
+  <div class="modal">
+    <h2>Renombrar fichero</h2>
+    <p class="sub">Renombra el fichero en disco. Los wikilinks que apunten aquí deberán actualizarse manualmente.</p>
+
+    <label>Nombre nuevo</label>
+    <input type="text" id="rename-input" autocomplete="off" />
+
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancelar</button>
+      <button class="btn primary" id="rename-confirm">Renombrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-export">
+  <div class="modal">
+    <h2>Exportar manuscrito</h2>
+    <p class="sub">Concatena todos los capítulos (ordenados por <code style="font-family:var(--mono);color:var(--gold);font-size:0.9em">order</code> del frontmatter) en un único fichero.</p>
+
+    <label>Formato</label>
+    <select id="export-format">
+      <option value="md">Markdown (.md)</option>
+      <option value="txt">Texto plano (.txt)</option>
+      <option value="html">HTML (.html)</option>
+    </select>
+
+    <label>Incluir</label>
+    <select id="export-scope">
+      <option value="chapters">Solo capítulos</option>
+      <option value="all">Todo (capítulos + códex)</option>
+    </select>
+
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancelar</button>
+      <button class="btn primary" id="export-confirm">Exportar</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================== -->
+<!-- Script -->
+<!-- =================================================================== -->
+<script>
+"use strict";
+
+/* ---------- Constants ---------- */
+const CATEGORIES = [
+  { key: "chapters",   label: "Capítulos",  plural: "capítulos" },
+  { key: "characters", label: "Personajes", plural: "personajes" },
+  { key: "locations",  label: "Lugares",    plural: "lugares" },
+  { key: "factions",   label: "Facciones",  plural: "facciones" },
+  { key: "lore",       label: "Lore",       plural: "lore" },
+  { key: "plot",       label: "Trama",      plural: "trama" },
+  { key: "notes",      label: "Notas",      plural: "notas" },
+];
+
+const STATUS_OPTIONS = ["idea", "borrador", "en-curso", "terminado"];
+
+// Visible labels for frontmatter keys (the YAML keys themselves stay English on disk)
+const FIELD_LABELS = {
+  title: "título",
+  status: "estado",
+  order: "orden",
+  pov: "pov",
+  word_target: "objetivo",
+  role: "rol",
+  age: "edad",
+  appearance: "aspecto",
+  region: "región",
+  climate: "clima",
+  ideology: "ideología",
+  leader: "líder",
+  era: "era",
+  beat: "beat",
+  tags: "etiquetas",
+};
+function keyLabel(k) { return FIELD_LABELS[k] || k; }
+
+/* ---------- App state ---------- */
+const state = {
+  rootHandle: null,             // FileSystemDirectoryHandle
+  projectName: "",
+  files: new Map(),             // path -> { name, category, handle, content, frontmatter, body, dirty, lastSaved, lastReadAt }
+  openTabs: [],                 // array of paths
+  activeTab: null,              // path
+  view: "edit",                 // 'edit' | 'split' | 'preview'
+  collapsed: new Set(),
+  saveTimers: new Map(),        // path -> timer
+};
+
+/* ---------- File System Access API support ---------- */
+const FSA_OK = "showDirectoryPicker" in window;
+
+function checkCompat() {
+  const note = document.getElementById("compat-note");
+  if (!FSA_OK) {
+    note.classList.add("warn");
+    note.textContent = "Tu navegador no soporta la File System Access API. Ábrelo en Chrome, Edge, Brave o Arc.";
+    document.getElementById("open-folder-btn").disabled = true;
+    document.getElementById("new-folder-btn").disabled = true;
+  }
+}
+
+/* ---------- Toast helper ---------- */
+let toastTimer = null;
+function toast(msg, isErr = false) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2600);
+}
+
+/* ---------- Open / create project ---------- */
+async function openProject() {
+  try {
+    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+    await loadProject(handle);
+  } catch (e) {
+    if (e.name !== "AbortError") toast("No se pudo abrir la carpeta: " + e.message, true);
+  }
+}
+
+async function createProject() {
+  try {
+    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+    // Verify it's empty-ish or already scriptorium-like
+    await ensureCategoryFolders(handle);
+    await loadProject(handle);
+    toast("Proyecto inicializado");
+  } catch (e) {
+    if (e.name !== "AbortError") toast("No se pudo crear el proyecto: " + e.message, true);
+  }
+}
+
+async function ensureCategoryFolders(rootHandle) {
+  for (const c of CATEGORIES) {
+    try { await rootHandle.getDirectoryHandle(c.key, { create: true }); } catch (e) {}
+  }
+  // README on first init
+  try {
+    const fh = await rootHandle.getFileHandle("README.md", { create: true });
+    const file = await fh.getFile();
+    if (file.size === 0) {
+      const w = await fh.createWritable();
+      await w.write(readmeTemplate());
+      await w.close();
+    }
+  } catch (e) {}
+}
+
+function readmeTemplate() {
+  return `# Un proyecto de Scriptorium
+
+Esta carpeta es un proyecto de escritura. Cada subcarpeta es una categoría:
+
+- \`chapters/\`   — escenas del manuscrito, ordenadas por el campo \`order\` del frontmatter
+- \`characters/\` — fichas de personajes
+- \`locations/\`  — lugares, escenarios, geografía
+- \`factions/\`   — gremios, casas, organizaciones
+- \`lore/\`       — sistemas de magia, historia, mitología
+- \`plot/\`       — beats, estructura, líneas temporales, temas
+- \`notes/\`      — cualquier otra cosa
+
+Los ficheros son Markdown plano con frontmatter YAML opcional:
+
+\`\`\`
+---
+title: La Puerta de Hierro
+status: borrador
+order: 1
+tags: [apertura, accion]
+word_target: 3000
+---
+
+La puerta seguía en pie, como llevaba haciendo novecientos años…
+\`\`\`
+
+Para referenciar otras entradas usa la sintaxis \`[[Nombre]]\`. Scriptorium
+resolverá el enlace contra cualquier fichero del proyecto cuyo título o
+nombre de fichero coincida.
+`;
+}
+
+async function loadProject(rootHandle) {
+  state.rootHandle = rootHandle;
+  state.projectName = rootHandle.name;
+  state.files.clear();
+  state.openTabs = [];
+  state.activeTab = null;
+
+  await ensureCategoryFolders(rootHandle);
+
+  for (const c of CATEGORIES) {
+    try {
+      const dir = await rootHandle.getDirectoryHandle(c.key);
+      for await (const [name, h] of dir.entries()) {
+        if (h.kind === "file" && name.toLowerCase().endsWith(".md")) {
+          const path = `${c.key}/${name}`;
+          state.files.set(path, {
+            name, category: c.key, handle: h,
+            content: null, frontmatter: null, body: null,
+            dirty: false, lastSaved: 0, loaded: false,
+          });
+        }
+      }
+    } catch (e) {
+      // category folder missing — ok
+    }
+  }
+
+  // Switch UI
+  document.getElementById("welcome").hidden = true;
+  document.getElementById("app").hidden = false;
+  document.getElementById("project-name").textContent = state.projectName;
+  renderSidebar();
+  toast(`Cargados ${state.files.size} fichero${state.files.size === 1 ? "" : "s"}`);
+}
+
+function closeProject() {
+  if (!confirm("¿Cerrar el proyecto? Se perderán los cambios sin guardar.")) return;
+  state.rootHandle = null;
+  state.files.clear();
+  state.openTabs = [];
+  state.activeTab = null;
+  document.getElementById("welcome").hidden = false;
+  document.getElementById("app").hidden = true;
+}
+
+/* ---------- File operations ---------- */
+async function readFile(path) {
+  const f = state.files.get(path);
+  if (!f) return null;
+  if (f.loaded) return f;
+
+  const file = await f.handle.getFile();
+  const text = await file.text();
+  const { frontmatter, body } = parseFrontmatter(text);
+  f.content = text;
+  f.frontmatter = frontmatter;
+  f.body = body;
+  f.loaded = true;
+  return f;
+}
+
+async function writeFile(path) {
+  const f = state.files.get(path);
+  if (!f) return;
+  if (!state.rootHandle) return;
+
+  const text = serialize(f.frontmatter, f.body);
+  f.content = text;
+
+  try {
+    const writable = await f.handle.createWritable();
+    await writable.write(text);
+    await writable.close();
+    f.dirty = false;
+    f.lastSaved = Date.now();
+    updateTabDirty(path);
+    updateSidebarFileStatus(path);
+  } catch (e) {
+    toast("Error al guardar: " + e.message, true);
+  }
+}
+
+function scheduleSave(path, delay = 700) {
+  clearTimeout(state.saveTimers.get(path));
+  state.saveTimers.set(path, setTimeout(() => writeFile(path), delay));
+}
+
+async function createNewFile(category, title) {
+  const slug = slugify(title);
+  if (!slug) { toast("Título no válido", true); return; }
+  const filename = `${slug}.md`;
+
+  let dir;
+  try { dir = await state.rootHandle.getDirectoryHandle(category, { create: true }); }
+  catch (e) { toast("No se pudo acceder a la carpeta", true); return; }
+
+  // Check if exists
+  const existing = `${category}/${filename}`;
+  if (state.files.has(existing)) {
+    toast("Ya existe un fichero con ese nombre", true);
+    return;
+  }
+
+  let handle;
+  try { handle = await dir.getFileHandle(filename, { create: true }); }
+  catch (e) { toast("No se pudo crear el fichero", true); return; }
+
+  const fm = defaultFrontmatter(category, title);
+  const initialBody = bodyTemplate(category, title);
+  const content = serialize(fm, initialBody);
+
+  const w = await handle.createWritable();
+  await w.write(content);
+  await w.close();
+
+  const path = `${category}/${filename}`;
+  state.files.set(path, {
+    name: filename, category, handle,
+    content, frontmatter: fm, body: initialBody,
+    dirty: false, lastSaved: Date.now(), loaded: true,
+  });
+
+  renderSidebar();
+  openTab(path);
+  toast("Creado " + filename);
+}
+
+async function deleteFile(path) {
+  const f = state.files.get(path);
+  if (!f) return;
+  if (!confirm(`¿Eliminar ${f.name}? Esta acción no se puede deshacer.`)) return;
+  try {
+    const dir = await state.rootHandle.getDirectoryHandle(f.category);
+    await dir.removeEntry(f.name);
+    state.files.delete(path);
+    closeTab(path);
+    renderSidebar();
+    toast("Eliminado " + f.name);
+  } catch (e) { toast("Error al eliminar: " + e.message, true); }
+}
+
+async function renameFile(oldPath, newName) {
+  const f = state.files.get(oldPath);
+  if (!f) return;
+  let newFilename = newName.trim();
+  if (!newFilename) return;
+  if (!newFilename.toLowerCase().endsWith(".md")) newFilename += ".md";
+  if (newFilename === f.name) return;
+
+  await readFile(oldPath);
+
+  try {
+    const dir = await state.rootHandle.getDirectoryHandle(f.category);
+    const newHandle = await dir.getFileHandle(newFilename, { create: true });
+    const w = await newHandle.createWritable();
+    await w.write(f.content);
+    await w.close();
+    await dir.removeEntry(f.name);
+
+    const newPath = `${f.category}/${newFilename}`;
+    state.files.delete(oldPath);
+    state.files.set(newPath, { ...f, name: newFilename, handle: newHandle });
+
+    // Update open tabs
+    const idx = state.openTabs.indexOf(oldPath);
+    if (idx !== -1) state.openTabs[idx] = newPath;
+    if (state.activeTab === oldPath) state.activeTab = newPath;
+
+    renderSidebar();
+    renderTabs();
+    if (state.activeTab === newPath) renderEditor();
+    toast("Renombrado a " + newFilename);
+  } catch (e) { toast("Error al renombrar: " + e.message, true); }
+}
+
+/* ---------- Frontmatter parser ---------- */
+function parseFrontmatter(text) {
+  if (!text.startsWith("---")) return { frontmatter: {}, body: text };
+  const end = text.indexOf("\n---", 3);
+  if (end === -1) return { frontmatter: {}, body: text };
+  const fmText = text.slice(3, end).trim();
+  const body = text.slice(end + 4).replace(/^\n/, "");
+  const frontmatter = parseYamlSimple(fmText);
+  return { frontmatter, body };
+}
+
+function parseYamlSimple(text) {
+  const obj = {};
+  const lines = text.split("\n");
+  for (const line of lines) {
+    const m = line.match(/^([a-zA-Z_][a-zA-Z0-9_-]*)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const key = m[1];
+    let val = m[2].trim();
+    if (val === "") { obj[key] = ""; continue; }
+    // Array: [a, b, c]
+    if (val.startsWith("[") && val.endsWith("]")) {
+      obj[key] = val.slice(1, -1).split(",").map(s => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+      continue;
+    }
+    // Number
+    if (/^-?\d+(\.\d+)?$/.test(val)) { obj[key] = parseFloat(val); continue; }
+    // Bool
+    if (val === "true") { obj[key] = true; continue; }
+    if (val === "false") { obj[key] = false; continue; }
+    // String (strip quotes)
+    obj[key] = val.replace(/^["']|["']$/g, "");
+  }
+  return obj;
+}
+
+function serializeYaml(obj) {
+  const lines = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === null || v === undefined) continue;
+    if (Array.isArray(v)) {
+      lines.push(`${k}: [${v.map(s => /[\s,]/.test(s) ? `"${s}"` : s).join(", ")}]`);
+    } else if (typeof v === "string") {
+      // Quote if contains special chars
+      const needsQuote = /^[#&*!|>%@`]/.test(v) || /:\s/.test(v) || /[\n\r]/.test(v);
+      lines.push(`${k}: ${needsQuote ? `"${v.replace(/"/g,'\\"')}"` : v}`);
+    } else {
+      lines.push(`${k}: ${v}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function serialize(frontmatter, body) {
+  const fmKeys = Object.keys(frontmatter || {});
+  if (fmKeys.length === 0) return body || "";
+  return `---\n${serializeYaml(frontmatter)}\n---\n\n${body || ""}`;
+}
+
+function defaultFrontmatter(category, title) {
+  const base = { title, status: "borrador", tags: [] };
+  if (category === "chapters") {
+    const order = nextChapterOrder();
+    return { ...base, order, pov: "", word_target: 2500 };
+  }
+  if (category === "characters") return { ...base, role: "", age: "", appearance: "" };
+  if (category === "locations") return { ...base, region: "", climate: "" };
+  if (category === "factions") return { ...base, ideology: "", leader: "" };
+  if (category === "lore") return { ...base, era: "" };
+  if (category === "plot") return { ...base, beat: "" };
+  return base;
+}
+
+function nextChapterOrder() {
+  let max = 0;
+  for (const [p, f] of state.files) {
+    if (f.category === "chapters" && f.loaded && f.frontmatter && typeof f.frontmatter.order === "number") {
+      if (f.frontmatter.order > max) max = f.frontmatter.order;
+    }
+  }
+  return max + 1;
+}
+
+function bodyTemplate(category, title) {
+  if (category === "chapters") return `# ${title}\n\n`;
+  if (category === "characters") return `# ${title}\n\n## Trasfondo\n\n## Motivación\n\n## Arco\n\n`;
+  if (category === "locations") return `# ${title}\n\n## Descripción\n\n## Historia\n\n## Habitantes\n\n`;
+  if (category === "factions") return `# ${title}\n\n## Orígenes\n\n## Objetivos\n\n## Miembros\n\n`;
+  if (category === "lore") return `# ${title}\n\n`;
+  if (category === "plot") return `# ${title}\n\n`;
+  return `# ${title}\n\n`;
+}
+
+function slugify(s) {
+  return s.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 64);
+}
+
+/* ---------- Sidebar render ---------- */
+function renderSidebar() {
+  const sb = document.getElementById("sidebar");
+  sb.innerHTML = "";
+
+  const byCat = {};
+  for (const c of CATEGORIES) byCat[c.key] = [];
+  for (const [path, f] of state.files) {
+    if (byCat[f.category]) byCat[f.category].push({ path, ...f });
+  }
+
+  for (const c of CATEGORIES) {
+    const files = byCat[c.key];
+    files.sort((a, b) => {
+      // For chapters, sort by frontmatter.order if known, otherwise by name
+      if (c.key === "chapters") {
+        const ao = a.loaded && a.frontmatter ? (a.frontmatter.order ?? 999) : 999;
+        const bo = b.loaded && b.frontmatter ? (b.frontmatter.order ?? 999) : 999;
+        if (ao !== bo) return ao - bo;
+      }
+      return a.name.localeCompare(b.name);
+    });
+
+    const sec = document.createElement("div");
+    sec.className = "sb-section" + (state.collapsed.has(c.key) ? " collapsed" : "");
+
+    const header = document.createElement("div");
+    header.className = "sb-header" + (state.collapsed.has(c.key) ? " collapsed" : "");
+    header.innerHTML = `
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>
+      <span>${c.label}</span>
+      <span class="count">${files.length}</span>
+      <span class="add" title="Nuevo en ${c.label.toLowerCase()}" data-add="${c.key}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="10" height="10"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+    `;
+    header.addEventListener("click", (e) => {
+      if (e.target.closest("[data-add]")) {
+        e.stopPropagation();
+        openNewModal(c.key);
+        return;
+      }
+      if (state.collapsed.has(c.key)) state.collapsed.delete(c.key);
+      else state.collapsed.add(c.key);
+      renderSidebar();
+    });
+    sec.appendChild(header);
+
+    const filesEl = document.createElement("div");
+    filesEl.className = "sb-files";
+    for (const file of files) {
+      const fEl = document.createElement("div");
+      fEl.className = "sb-file" + (state.activeTab === file.path ? " active" : "");
+      fEl.dataset.path = file.path;
+      const status = file.loaded && file.frontmatter && file.frontmatter.status ? file.frontmatter.status : "borrador";
+      const displayName = file.loaded && file.frontmatter && file.frontmatter.title
+        ? file.frontmatter.title
+        : file.name.replace(/\.md$/, "");
+      fEl.innerHTML = `
+        <span class="fname">${escapeHtml(displayName)}</span>
+        <span class="fstatus ${escapeHtml(status)}" title="${escapeHtml(status)}"></span>
+      `;
+      fEl.addEventListener("click", () => openTab(file.path));
+      fEl.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        showFileContextMenu(e.clientX, e.clientY, file.path);
+      });
+      filesEl.appendChild(fEl);
+    }
+
+    if (files.length === 0) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "padding: 4px 10px 4px 22px; color: var(--whisper); font-size: 11.5px; font-style: italic; font-family: var(--serif);";
+      empty.textContent = "— vacío —";
+      filesEl.appendChild(empty);
+    }
+
+    sec.appendChild(filesEl);
+    sb.appendChild(sec);
+  }
+
+  // Footer with stats
+  const total = state.files.size;
+  let totalWords = 0;
+  for (const [, f] of state.files) {
+    if (f.loaded && f.body) totalWords += countWords(f.body);
+  }
+  const footer = document.createElement("div");
+  footer.className = "sb-footer";
+  footer.innerHTML = `<span>${total} fichero${total === 1 ? "" : "s"}</span><span>${formatNumber(totalWords)} palabras</span>`;
+  sb.appendChild(footer);
+}
+
+function updateSidebarFileStatus(path) {
+  const f = state.files.get(path);
+  if (!f) return;
+  const el = document.querySelector(`#sidebar .sb-file[data-path="${cssEscape(path)}"]`);
+  if (!el) return;
+  const nameEl = el.querySelector(".fname");
+  if (nameEl && f.loaded && f.frontmatter && f.frontmatter.title) {
+    nameEl.textContent = f.frontmatter.title;
+  }
+  const statusEl = el.querySelector(".fstatus");
+  if (statusEl && f.loaded && f.frontmatter) {
+    const status = f.frontmatter.status || "draft";
+    statusEl.className = "fstatus " + status;
+  }
+}
+
+/* ---------- Tabs ---------- */
+async function openTab(path) {
+  if (!state.files.has(path)) return;
+  await readFile(path);
+  if (!state.openTabs.includes(path)) state.openTabs.push(path);
+  state.activeTab = path;
+  renderTabs();
+  renderEditor();
+  renderInspector();
+  // Refresh sidebar active state
+  document.querySelectorAll("#sidebar .sb-file").forEach(el => {
+    el.classList.toggle("active", el.dataset.path === path);
+  });
+  updateSidebarFileStatus(path);
+}
+
+function closeTab(path) {
+  const idx = state.openTabs.indexOf(path);
+  if (idx === -1) return;
+  state.openTabs.splice(idx, 1);
+  if (state.activeTab === path) {
+    state.activeTab = state.openTabs[Math.max(0, idx - 1)] || null;
+  }
+  renderTabs();
+  if (state.activeTab) {
+    renderEditor();
+    renderInspector();
+    document.querySelectorAll("#sidebar .sb-file").forEach(el => {
+      el.classList.toggle("active", el.dataset.path === state.activeTab);
+    });
+  } else {
+    showEmptyCanvas();
+  }
+}
+
+function renderTabs() {
+  const cont = document.getElementById("editor-tabs");
+  cont.innerHTML = "";
+  for (const path of state.openTabs) {
+    const f = state.files.get(path);
+    if (!f) continue;
+    const title = f.loaded && f.frontmatter && f.frontmatter.title ? f.frontmatter.title : f.name.replace(/\.md$/, "");
+    const tab = document.createElement("div");
+    tab.className = "tab" + (state.activeTab === path ? " active" : "");
+    tab.innerHTML = `
+      <span class="dot ${f.dirty ? "" : "hidden"}"></span>
+      <span>${escapeHtml(title)}</span>
+      <span class="close" title="Cerrar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="11" height="11"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </span>
+    `;
+    tab.addEventListener("click", (e) => {
+      if (e.target.closest(".close")) {
+        closeTab(path);
+      } else {
+        state.activeTab = path;
+        renderTabs();
+        renderEditor();
+        renderInspector();
+        document.querySelectorAll("#sidebar .sb-file").forEach(el => {
+          el.classList.toggle("active", el.dataset.path === path);
+        });
+      }
+    });
+    cont.appendChild(tab);
+  }
+}
+
+function updateTabDirty(path) {
+  const tabs = document.querySelectorAll(".tab");
+  const idx = state.openTabs.indexOf(path);
+  if (idx === -1) return;
+  const f = state.files.get(path);
+  const dot = tabs[idx]?.querySelector(".dot");
+  if (dot) dot.classList.toggle("hidden", !f.dirty);
+}
+
+/* ---------- Editor render ---------- */
+function showEmptyCanvas() {
+  const main = document.getElementById("editor-main");
+  main.innerHTML = `
+    <div class="empty-canvas" id="empty-canvas">
+      <svg class="ec-quill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
+        <path d="M20 3l-9 9-3 8 8-3 9-9-5-5z"/>
+        <path d="M14 8l-9 9"/>
+      </svg>
+      <div>La página te aguarda.</div>
+      <div class="ec-hint">Elige un fichero del panel, o crea uno nuevo.</div>
+    </div>
+  `;
+  document.getElementById("editor-toolbar").hidden = true;
+  document.getElementById("inspector").hidden = true;
+}
+
+function renderEditor() {
+  const f = state.files.get(state.activeTab);
+  if (!f) { showEmptyCanvas(); return; }
+
+  document.getElementById("editor-toolbar").hidden = false;
+  document.getElementById("inspector").hidden = false;
+
+  const fm = f.frontmatter || {};
+  const meta = document.getElementById("file-meta");
+  meta.innerHTML = `<strong>${escapeHtml(f.name)}</strong> · ${f.category} · ${countWords(f.body)} palabras`;
+
+  const main = document.getElementById("editor-main");
+
+  if (state.view === "preview") {
+    main.innerHTML = `<div class="editor-pane"><div id="preview-pane"></div></div>`;
+    document.getElementById("preview-pane").innerHTML = renderMarkdownToHtml(f.body);
+    attachWikilinkHandlers();
+  } else if (state.view === "split") {
+    main.innerHTML = `
+      <div class="editor-pane split">
+        <textarea id="editor-textarea" spellcheck="false"></textarea>
+      </div>
+      <div class="editor-pane">
+        <div id="preview-pane"></div>
+      </div>
+    `;
+    const ta = document.getElementById("editor-textarea");
+    ta.value = f.body || "";
+    bindEditor(ta);
+    document.getElementById("preview-pane").innerHTML = renderMarkdownToHtml(f.body);
+    attachWikilinkHandlers();
+  } else {
+    main.innerHTML = `<div class="editor-pane"><textarea id="editor-textarea" spellcheck="false"></textarea></div>`;
+    const ta = document.getElementById("editor-textarea");
+    ta.value = f.body || "";
+    bindEditor(ta);
+  }
+
+  // Update view toggle
+  document.querySelectorAll("#view-toggle button").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.view === state.view);
+  });
+}
+
+function bindEditor(ta) {
+  ta.focus();
+  ta.addEventListener("input", () => {
+    const f = state.files.get(state.activeTab);
+    if (!f) return;
+    f.body = ta.value;
+    f.dirty = true;
+    updateTabDirty(state.activeTab);
+    if (state.view === "split") {
+      document.getElementById("preview-pane").innerHTML = renderMarkdownToHtml(f.body);
+      attachWikilinkHandlers();
+    }
+    // Update inspector stats
+    updateInspectorStats();
+    // Schedule save
+    scheduleSave(state.activeTab);
+  });
+
+  // Wikilink autocomplete
+  ta.addEventListener("keyup", (e) => handleWikilinkAutocomplete(ta, e));
+
+  // Tab key inserts spaces
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      ta.setRangeText("  ", start, end, "end");
+      ta.dispatchEvent(new Event("input"));
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      e.preventDefault();
+      writeFile(state.activeTab);
+      toast("Guardado");
+    }
+  });
+}
+
+/* ---------- Wikilink autocomplete ---------- */
+let wlAutocomplete = null;
+let wlSelected = 0;
+let wlMatches = [];
+
+function handleWikilinkAutocomplete(ta, e) {
+  // Look back from caret for [[
+  const pos = ta.selectionStart;
+  const before = ta.value.slice(0, pos);
+  const m = before.match(/\[\[([^\[\]\n]*)$/);
+
+  if (!m) { hideWlAutocomplete(); return; }
+
+  // Handle navigation keys
+  if (["ArrowDown","ArrowUp","Enter","Escape","Tab"].includes(e.key)) return;
+
+  const query = m[1].toLowerCase();
+  wlMatches = [];
+  for (const [path, f] of state.files) {
+    if (path === state.activeTab) continue;
+    const title = f.loaded && f.frontmatter && f.frontmatter.title ? f.frontmatter.title : f.name.replace(/\.md$/, "");
+    if (title.toLowerCase().includes(query) || f.name.toLowerCase().includes(query)) {
+      wlMatches.push({ path, title, category: f.category });
+    }
+  }
+  wlMatches = wlMatches.slice(0, 10);
+
+  if (wlMatches.length === 0) { hideWlAutocomplete(); return; }
+
+  showWlAutocomplete(ta, m[0].length);
+}
+
+function showWlAutocomplete(ta, queryLen) {
+  hideWlAutocomplete();
+  const box = document.createElement("div");
+  box.className = "wl-autocomplete";
+
+  const coords = getCaretCoords(ta);
+  box.style.left = coords.x + "px";
+  box.style.top = (coords.y + 20) + "px";
+
+  wlSelected = 0;
+  wlMatches.forEach((m, i) => {
+    const item = document.createElement("div");
+    item.className = "wl-item" + (i === 0 ? " active" : "");
+    item.innerHTML = `<span>${escapeHtml(m.title)}</span><span class="wl-cat">${m.category}</span>`;
+    item.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      acceptWikilink(ta, i, queryLen);
+    });
+    box.appendChild(item);
+  });
+
+  document.body.appendChild(box);
+  wlAutocomplete = box;
+}
+
+function hideWlAutocomplete() {
+  if (wlAutocomplete) { wlAutocomplete.remove(); wlAutocomplete = null; }
+  wlMatches = [];
+}
+
+function acceptWikilink(ta, idx, queryLen) {
+  const m = wlMatches[idx];
+  if (!m) return;
+  const pos = ta.selectionStart;
+  const before = ta.value.slice(0, pos);
+  const after = ta.value.slice(pos);
+  // Replace from where [[ started
+  const newBefore = before.slice(0, before.length - queryLen) + `[[${m.title}]]`;
+  ta.value = newBefore + after;
+  ta.selectionStart = ta.selectionEnd = newBefore.length;
+  ta.dispatchEvent(new Event("input"));
+  hideWlAutocomplete();
+  ta.focus();
+}
+
+// Caret coords helper (approximation)
+function getCaretCoords(ta) {
+  const rect = ta.getBoundingClientRect();
+  const text = ta.value.slice(0, ta.selectionStart);
+  const lines = text.split("\n");
+  const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+  const fontSize = parseFloat(getComputedStyle(ta).fontSize) || 14;
+  const x = rect.left + 64 + (lines[lines.length - 1].length * fontSize * 0.58);
+  const y = rect.top + 48 + ((lines.length - 1) * lineHeight) - ta.scrollTop;
+  return { x: Math.min(x, rect.right - 240), y };
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!wlAutocomplete) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    wlSelected = (wlSelected + 1) % wlMatches.length;
+    updateWlSelection();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    wlSelected = (wlSelected - 1 + wlMatches.length) % wlMatches.length;
+    updateWlSelection();
+  } else if (e.key === "Enter" || e.key === "Tab") {
+    e.preventDefault();
+    const ta = document.getElementById("editor-textarea");
+    const before = ta.value.slice(0, ta.selectionStart);
+    const m = before.match(/\[\[([^\[\]\n]*)$/);
+    if (m) acceptWikilink(ta, wlSelected, m[0].length);
+  } else if (e.key === "Escape") {
+    hideWlAutocomplete();
+  }
+});
+
+function updateWlSelection() {
+  if (!wlAutocomplete) return;
+  wlAutocomplete.querySelectorAll(".wl-item").forEach((el, i) => {
+    el.classList.toggle("active", i === wlSelected);
+  });
+}
+
+/* ---------- Markdown rendering ---------- */
+function renderMarkdownToHtml(md) {
+  if (!md) return "";
+  // Process wikilinks before markdown
+  const processed = md.replace(/\[\[([^\[\]\n]+)\]\]/g, (match, name) => {
+    const target = resolveWikilink(name);
+    const cls = target ? "wikilink" : "wikilink broken";
+    const data = target ? ` data-path="${escapeHtml(target)}"` : "";
+    return `<span class="${cls}"${data}>${escapeHtml(name)}</span>`;
+  });
+  const rawHtml = marked.parse(processed, { breaks: false, gfm: true });
+  return DOMPurify.sanitize(rawHtml, { ADD_ATTR: ["data-path"] });
+}
+
+function resolveWikilink(name) {
+  const needle = name.toLowerCase().trim();
+  for (const [path, f] of state.files) {
+    const title = f.loaded && f.frontmatter && f.frontmatter.title ? f.frontmatter.title.toLowerCase() : "";
+    const fname = f.name.replace(/\.md$/, "").toLowerCase();
+    if (title === needle || fname === needle || slugify(name) === slugify(fname)) return path;
+  }
+  return null;
+}
+
+function attachWikilinkHandlers() {
+  document.querySelectorAll(".wikilink[data-path]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      openTab(el.dataset.path);
+    });
+  });
+}
+
+/* ---------- Inspector ---------- */
+function renderInspector() {
+  const insp = document.getElementById("inspector");
+  const f = state.files.get(state.activeTab);
+  if (!f) { insp.innerHTML = ""; return; }
+  const fm = f.frontmatter || {};
+
+  // === Metadata
+  const metaRows = [];
+  metaRows.push(metaRow("title", fm.title || ""));
+  metaRows.push(metaStatusRow(fm.status || "draft"));
+
+  if (f.category === "chapters") {
+    metaRows.push(metaRow("order", fm.order ?? "", "number"));
+    metaRows.push(metaRow("pov", fm.pov || ""));
+    metaRows.push(metaRow("word_target", fm.word_target ?? "", "number"));
+  } else if (f.category === "characters") {
+    metaRows.push(metaRow("role", fm.role || ""));
+    metaRows.push(metaRow("age", fm.age || ""));
+  } else if (f.category === "locations") {
+    metaRows.push(metaRow("region", fm.region || ""));
+    metaRows.push(metaRow("climate", fm.climate || ""));
+  } else if (f.category === "factions") {
+    metaRows.push(metaRow("ideology", fm.ideology || ""));
+    metaRows.push(metaRow("leader", fm.leader || ""));
+  } else if (f.category === "lore") {
+    metaRows.push(metaRow("era", fm.era || ""));
+  } else if (f.category === "plot") {
+    metaRows.push(metaRow("beat", fm.beat || ""));
+  }
+
+  // Tags
+  const tags = Array.isArray(fm.tags) ? fm.tags : [];
+  const tagsHtml = `
+    <div class="tag-list" id="tag-list">
+      ${tags.map(t => `<span class="tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`).join("")}
+      <span class="tag add" id="add-tag">+ etiqueta</span>
+    </div>
+  `;
+
+  // Stats
+  const wordCount = countWords(f.body || "");
+  const charCount = (f.body || "").length;
+  const readMinutes = Math.max(1, Math.round(wordCount / 230));
+  const targetWords = fm.word_target;
+
+  const goalHtml = (targetWords && targetWords > 0) ? `
+    <div class="goal-shell">
+      <div class="goal-meta">
+        <span><strong>${formatNumber(wordCount)}</strong> / ${formatNumber(targetWords)}</span>
+        <span>${Math.round((wordCount / targetWords) * 100)}%</span>
+      </div>
+      <div class="goal-bar"><div style="width:${Math.min(100, (wordCount / targetWords) * 100)}%"></div></div>
+    </div>
+  ` : "";
+
+  // Backlinks
+  const backlinks = findBacklinks(state.activeTab);
+  const backlinksHtml = backlinks.length === 0
+    ? `<div class="empty-mini">Aún no hay enlaces entrantes.</div>`
+    : backlinks.map(bl => `
+        <div class="backlink-item" data-path="${escapeHtml(bl.path)}">
+          <div class="bl-title">${escapeHtml(bl.title)}</div>
+          <div class="bl-ctx">${bl.context}</div>
+        </div>
+      `).join("");
+
+  insp.innerHTML = `
+    <div class="insp-section">
+      <h3 class="insp-heading">Metadatos</h3>
+      ${metaRows.join("")}
+    </div>
+
+    <div class="insp-section">
+      <h3 class="insp-heading">Etiquetas</h3>
+      ${tagsHtml}
+    </div>
+
+    ${goalHtml ? `
+      <div class="insp-section">
+        <h3 class="insp-heading">Objetivo</h3>
+        ${goalHtml}
+      </div>` : ""
+    }
+
+    <div class="insp-section">
+      <h3 class="insp-heading">Estadísticas</h3>
+      <div class="stats-grid">
+        <div class="stat-cell"><div class="sn" id="stat-words">${formatNumber(wordCount)}</div><div class="sl">Palabras</div></div>
+        <div class="stat-cell"><div class="sn" id="stat-chars">${formatNumber(charCount)}</div><div class="sl">Caracteres</div></div>
+        <div class="stat-cell"><div class="sn" id="stat-read">${readMinutes}m</div><div class="sl">Lectura</div></div>
+        <div class="stat-cell"><div class="sn" id="stat-links">${backlinks.length}</div><div class="sl">Enlaces</div></div>
+      </div>
+    </div>
+
+    <div class="insp-section">
+      <h3 class="insp-heading">Enlaces entrantes</h3>
+      ${backlinksHtml}
+    </div>
+  `;
+
+  // Bind metadata inputs
+  insp.querySelectorAll("[data-fm-key]").forEach(input => {
+    input.addEventListener("input", () => {
+      const key = input.dataset.fmKey;
+      let val = input.value;
+      if (input.dataset.fmType === "number") val = val === "" ? "" : parseFloat(val);
+      f.frontmatter[key] = val;
+      f.dirty = true;
+      updateTabDirty(state.activeTab);
+      scheduleSave(state.activeTab);
+      // Update sidebar
+      if (key === "title" || key === "status" || key === "order") {
+        updateSidebarFileStatus(state.activeTab);
+        if (key === "order") renderSidebar();
+        // Update tab
+        renderTabs();
+      }
+    });
+  });
+
+  // Status pill
+  insp.querySelectorAll(".status-pill").forEach(pill => {
+    pill.addEventListener("click", () => {
+      const current = STATUS_OPTIONS.indexOf(f.frontmatter.status || "borrador");
+      const next = STATUS_OPTIONS[(current + 1) % STATUS_OPTIONS.length];
+      f.frontmatter.status = next;
+      f.dirty = true;
+      updateTabDirty(state.activeTab);
+      scheduleSave(state.activeTab);
+      renderInspector();
+      updateSidebarFileStatus(state.activeTab);
+    });
+  });
+
+  // Tag add
+  const addTagBtn = document.getElementById("add-tag");
+  if (addTagBtn) {
+    addTagBtn.addEventListener("click", () => {
+      const newTag = prompt("Añadir etiqueta:");
+      if (!newTag) return;
+      const cleaned = newTag.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
+      if (!cleaned) return;
+      if (!Array.isArray(f.frontmatter.tags)) f.frontmatter.tags = [];
+      if (!f.frontmatter.tags.includes(cleaned)) f.frontmatter.tags.push(cleaned);
+      f.dirty = true;
+      scheduleSave(state.activeTab);
+      renderInspector();
+    });
+  }
+
+  insp.querySelectorAll(".tag[data-tag]").forEach(t => {
+    t.addEventListener("click", () => {
+      if (confirm(`¿Eliminar la etiqueta "${t.dataset.tag}"?`)) {
+        f.frontmatter.tags = f.frontmatter.tags.filter(x => x !== t.dataset.tag);
+        f.dirty = true;
+        scheduleSave(state.activeTab);
+        renderInspector();
+      }
+    });
+  });
+
+  // Backlink jumps
+  insp.querySelectorAll(".backlink-item").forEach(el => {
+    el.addEventListener("click", () => openTab(el.dataset.path));
+  });
+}
+
+function metaRow(key, val, type = "text") {
+  return `
+    <div class="insp-row">
+      <span class="k">${keyLabel(key)}</span>
+      <input class="field-input v" type="${type}" data-fm-key="${key}" data-fm-type="${type}" value="${escapeHtml(String(val))}" />
+    </div>
+  `;
+}
+function metaStatusRow(status) {
+  return `
+    <div class="insp-row">
+      <span class="k">${keyLabel("status")}</span>
+      <span class="status-pill v" title="Click para cambiar">
+        <span class="dot ${escapeHtml(status)}" style="background: var(--${statusColor(status)})"></span>
+        ${escapeHtml(status)}
+      </span>
+    </div>
+  `;
+}
+function statusColor(s) {
+  return {
+    borrador: "rust", "en-curso": "gold", terminado: "moss", idea: "ink-blue",
+    draft: "rust", progress: "gold", done: "moss",
+  }[s] || "muted";
+}
+
+function updateInspectorStats() {
+  const f = state.files.get(state.activeTab);
+  if (!f) return;
+  const wc = countWords(f.body || "");
+  const cc = (f.body || "").length;
+  const rm = Math.max(1, Math.round(wc / 230));
+  const wEl = document.getElementById("stat-words"); if (wEl) wEl.textContent = formatNumber(wc);
+  const cEl = document.getElementById("stat-chars"); if (cEl) cEl.textContent = formatNumber(cc);
+  const rEl = document.getElementById("stat-read"); if (rEl) rEl.textContent = rm + "m";
+
+  // Update goal
+  const target = f.frontmatter?.word_target;
+  if (target) {
+    const goal = document.querySelector(".goal-shell");
+    if (goal) {
+      goal.querySelector(".goal-meta").innerHTML = `
+        <span><strong>${formatNumber(wc)}</strong> / ${formatNumber(target)}</span>
+        <span>${Math.round((wc / target) * 100)}%</span>
+      `;
+      goal.querySelector(".goal-bar > div").style.width = Math.min(100, (wc / target) * 100) + "%";
+    }
+  }
+
+  // Update file meta
+  const meta = document.getElementById("file-meta");
+  if (meta) meta.innerHTML = `<strong>${escapeHtml(f.name)}</strong> · ${f.category} · ${wc} palabras`;
+}
+
+/* ---------- Backlinks (loads all files lazily) ---------- */
+function findBacklinks(targetPath) {
+  const target = state.files.get(targetPath);
+  if (!target) return [];
+  const targetTitle = target.loaded && target.frontmatter && target.frontmatter.title
+    ? target.frontmatter.title
+    : target.name.replace(/\.md$/, "");
+  const targetName = target.name.replace(/\.md$/, "");
+
+  const results = [];
+  for (const [path, f] of state.files) {
+    if (path === targetPath) continue;
+    if (!f.loaded) continue; // Only check loaded files (lazy)
+    const body = f.body || "";
+    const linkRegex = /\[\[([^\[\]\n]+)\]\]/g;
+    let m;
+    while ((m = linkRegex.exec(body))) {
+      const linkText = m[1].toLowerCase().trim();
+      if (linkText === targetTitle.toLowerCase() ||
+          linkText === targetName.toLowerCase() ||
+          slugify(linkText) === slugify(targetName)) {
+        // Extract context
+        const start = Math.max(0, m.index - 50);
+        const end = Math.min(body.length, m.index + m[0].length + 50);
+        let ctx = body.slice(start, end).replace(/\n/g, " ");
+        ctx = escapeHtml(ctx).replace(escapeHtml(m[0]), `<mark>${escapeHtml(m[0])}</mark>`);
+        if (start > 0) ctx = "…" + ctx;
+        if (end < body.length) ctx += "…";
+        results.push({
+          path,
+          title: f.frontmatter?.title || f.name.replace(/\.md$/, ""),
+          context: ctx,
+        });
+        break;
+      }
+    }
+  }
+  return results;
+}
+
+// Lazily load all files for backlink discovery (in background)
+async function loadAllFilesInBackground() {
+  for (const [path, f] of state.files) {
+    if (!f.loaded) {
+      try { await readFile(path); } catch (e) {}
+    }
+  }
+}
+
+/* ---------- Global search ---------- */
+async function globalSearch(query) {
+  if (!query || query.length < 2) {
+    document.getElementById("search-results").classList.remove("open");
+    return;
+  }
+  await loadAllFilesInBackground();
+  const q = query.toLowerCase();
+  const results = [];
+  for (const [path, f] of state.files) {
+    const title = f.frontmatter?.title || f.name.replace(/\.md$/, "");
+    const body = f.body || "";
+    const titleMatch = title.toLowerCase().includes(q);
+    const bodyIdx = body.toLowerCase().indexOf(q);
+
+    if (titleMatch || bodyIdx !== -1) {
+      let snippet = "";
+      if (bodyIdx !== -1) {
+        const start = Math.max(0, bodyIdx - 40);
+        const end = Math.min(body.length, bodyIdx + query.length + 80);
+        let s = body.slice(start, end);
+        s = escapeHtml(s);
+        const re = new RegExp(escapeRegex(escapeHtml(query)), "gi");
+        s = s.replace(re, m => `<mark>${m}</mark>`);
+        snippet = (start > 0 ? "…" : "") + s + (end < body.length ? "…" : "");
+      }
+      results.push({ path, title, category: f.category, snippet });
+    }
+  }
+  renderSearchResults(results.slice(0, 20));
+}
+
+function renderSearchResults(results) {
+  const cont = document.getElementById("search-results");
+  if (results.length === 0) {
+    cont.innerHTML = `<div class="search-item"><div class="si-meta">Sin resultados</div></div>`;
+    cont.classList.add("open");
+    return;
+  }
+  cont.innerHTML = results.map((r, i) => `
+    <div class="search-item ${i === 0 ? "active" : ""}" data-path="${escapeHtml(r.path)}">
+      <div class="si-title">${escapeHtml(r.title)}</div>
+      <div class="si-meta">${r.category}</div>
+      ${r.snippet ? `<div class="si-snippet">${r.snippet}</div>` : ""}
+    </div>
+  `).join("");
+  cont.classList.add("open");
+  cont.querySelectorAll(".search-item").forEach(el => {
+    el.addEventListener("click", () => {
+      if (el.dataset.path) {
+        openTab(el.dataset.path);
+        cont.classList.remove("open");
+        document.getElementById("global-search").value = "";
+      }
+    });
+  });
+}
+
+/* ---------- Export ---------- */
+async function doExport() {
+  const format = document.getElementById("export-format").value;
+  const scope = document.getElementById("export-scope").value;
+
+  await loadAllFilesInBackground();
+
+  let parts = [];
+  const collect = (cat) => {
+    const files = [...state.files.entries()].filter(([_, f]) => f.category === cat);
+    files.sort((a, b) => {
+      const ao = a[1].frontmatter?.order ?? 999;
+      const bo = b[1].frontmatter?.order ?? 999;
+      if (ao !== bo) return ao - bo;
+      return a[1].name.localeCompare(b[1].name);
+    });
+    return files;
+  };
+
+  const chapters = collect("chapters");
+  for (const [, f] of chapters) {
+    const title = f.frontmatter?.title || f.name.replace(/\.md$/, "");
+    parts.push(`# ${title}\n\n${(f.body || "").replace(/^#\s+.*\n+/, "")}`);
+  }
+
+  if (scope === "all") {
+    parts.push("\n\n---\n\n# Apéndice\n\n");
+    for (const cat of ["characters", "locations", "factions", "lore", "plot"]) {
+      const list = collect(cat);
+      if (list.length === 0) continue;
+      const catLabel = CATEGORIES.find(c => c.key === cat)?.label || cat;
+      parts.push(`\n## ${catLabel}\n\n`);
+      for (const [, f] of list) {
+        const title = f.frontmatter?.title || f.name.replace(/\.md$/, "");
+        parts.push(`### ${title}\n\n${(f.body || "").replace(/^#\s+.*\n+/, "")}\n\n`);
+      }
+    }
+  }
+
+  let content = parts.join("\n\n");
+  let mime = "text/markdown";
+  let ext = "md";
+
+  if (format === "html") {
+    const inner = DOMPurify.sanitize(marked.parse(content));
+    content = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(state.projectName)}</title>
+      <style>body{font-family:Georgia,serif;max-width:42em;margin:4em auto;padding:0 1.5em;line-height:1.7;color:#222}h1{font-size:2em;margin-top:2em}h2,h3{margin-top:1.5em}p{margin:0 0 1em}p+p{text-indent:1.5em;margin-top:-.5em}hr{border:none;border-top:1px solid #ccc;margin:2em 0}</style>
+      </head><body>${inner}</body></html>`;
+    mime = "text/html";
+    ext = "html";
+  } else if (format === "txt") {
+    content = content.replace(/^#+\s+/gm, "").replace(/\*\*|__|\*|_/g, "").replace(/\[\[([^\]]+)\]\]/g, "$1");
+    mime = "text/plain";
+    ext = "txt";
+  }
+
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${slugify(state.projectName)}.${ext}`;
+  a.click();
+  URL.revokeObjectURL(url);
+  closeAllModals();
+  toast("Exportado");
+}
+
+/* ---------- Modal helpers ---------- */
+function openNewModal(defaultCat) {
+  document.getElementById("new-category").value = defaultCat || "chapters";
+  document.getElementById("new-title").value = "";
+  document.getElementById("modal-new").classList.add("open");
+  setTimeout(() => document.getElementById("new-title").focus(), 50);
+}
+
+function openRenameModal(path) {
+  const f = state.files.get(path);
+  if (!f) return;
+  document.getElementById("rename-input").value = f.name;
+  document.getElementById("modal-rename").classList.add("open");
+  document.getElementById("modal-rename").dataset.target = path;
+  setTimeout(() => document.getElementById("rename-input").focus(), 50);
+}
+
+function openExportModal() {
+  document.getElementById("modal-export").classList.add("open");
+}
+
+function closeAllModals() {
+  document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+}
+
+/* ---------- Context menu for sidebar files ---------- */
+let ctxMenuEl = null;
+function showFileContextMenu(x, y, path) {
+  hideCtxMenu();
+  const menu = document.createElement("div");
+  menu.className = "ctx-menu";
+  menu.style.left = x + "px";
+  menu.style.top = y + "px";
+  menu.innerHTML = `
+    <div class="ctx-item" data-act="open">Abrir</div>
+    <div class="ctx-item" data-act="rename">Renombrar…</div>
+    <div class="ctx-divider"></div>
+    <div class="ctx-item danger" data-act="delete">Eliminar</div>
+  `;
+  document.body.appendChild(menu);
+  ctxMenuEl = menu;
+
+  menu.querySelectorAll(".ctx-item").forEach(el => {
+    el.addEventListener("click", () => {
+      const act = el.dataset.act;
+      if (act === "open") openTab(path);
+      if (act === "rename") openRenameModal(path);
+      if (act === "delete") deleteFile(path);
+      hideCtxMenu();
+    });
+  });
+}
+function hideCtxMenu() {
+  if (ctxMenuEl) { ctxMenuEl.remove(); ctxMenuEl = null; }
+}
+document.addEventListener("click", hideCtxMenu);
+
+/* ---------- Utilities ---------- */
+function countWords(text) {
+  if (!text) return 0;
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function formatNumber(n) {
+  if (n === null || n === undefined) return "0";
+  return n.toLocaleString("en-US");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function cssEscape(s) {
+  return s.replace(/(["\\\/])/g, "\\$1");
+}
+
+/* ---------- Event bindings ---------- */
+function init() {
+  checkCompat();
+
+  document.getElementById("open-folder-btn").addEventListener("click", openProject);
+  document.getElementById("new-folder-btn").addEventListener("click", createProject);
+  document.getElementById("close-project-btn").addEventListener("click", closeProject);
+  document.getElementById("export-btn").addEventListener("click", openExportModal);
+  document.getElementById("zen-btn").addEventListener("click", () => {
+    document.body.classList.toggle("zen");
+    document.getElementById("zen-btn").classList.toggle("active");
+  });
+
+  // View toggle
+  document.getElementById("view-toggle").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-view]");
+    if (!btn) return;
+    state.view = btn.dataset.view;
+    renderEditor();
+  });
+
+  // Global search
+  const searchInput = document.getElementById("global-search");
+  let searchTimer;
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => globalSearch(searchInput.value), 180);
+  });
+  searchInput.addEventListener("focus", () => {
+    if (searchInput.value.length >= 2) globalSearch(searchInput.value);
+  });
+  searchInput.addEventListener("blur", () => {
+    setTimeout(() => document.getElementById("search-results").classList.remove("open"), 200);
+  });
+
+  // Modal new file
+  document.getElementById("new-confirm").addEventListener("click", () => {
+    const cat = document.getElementById("new-category").value;
+    const title = document.getElementById("new-title").value.trim();
+    if (!title) { toast("Título obligatorio", true); return; }
+    closeAllModals();
+    createNewFile(cat, title);
+  });
+  document.getElementById("new-title").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("new-confirm").click();
+  });
+
+  // Modal rename
+  document.getElementById("rename-confirm").addEventListener("click", () => {
+    const path = document.getElementById("modal-rename").dataset.target;
+    const newName = document.getElementById("rename-input").value.trim();
+    closeAllModals();
+    renameFile(path, newName);
+  });
+  document.getElementById("rename-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") document.getElementById("rename-confirm").click();
+  });
+
+  // Modal export
+  document.getElementById("export-confirm").addEventListener("click", doExport);
+
+  // Generic close
+  document.querySelectorAll("[data-close]").forEach(el => {
+    el.addEventListener("click", closeAllModals);
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(m => {
+    m.addEventListener("click", (e) => { if (e.target === m) closeAllModals(); });
+  });
+
+  // Global shortcuts
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      searchInput.focus(); searchInput.select();
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+      if (state.rootHandle) {
+        e.preventDefault();
+        openNewModal("chapters");
+      }
+    }
+    if (e.key === "F11") {
+      e.preventDefault();
+      document.body.classList.toggle("zen");
+      document.getElementById("zen-btn").classList.toggle("active");
+    }
+    if (e.key === "Escape") {
+      closeAllModals();
+      hideCtxMenu();
+      document.getElementById("search-results").classList.remove("open");
+    }
+  });
+
+  // Warn before unload if dirty
+  window.addEventListener("beforeunload", (e) => {
+    for (const [, f] of state.files) {
+      if (f.dirty) { e.preventDefault(); e.returnValue = ""; return ""; }
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+
+</body>
+</html>
